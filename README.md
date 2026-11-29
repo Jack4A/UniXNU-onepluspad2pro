@@ -260,3 +260,16 @@ Vendor firmware, partition images and Apple payloads (kernel collections, trust 
 repository; neither are secrets, keys, per-unit calibration, local network or storage details, or machine names.
 
 `scripts/fetch-pins.py` was first written by SorasakiHinaHusband (pull request #2).
+
+## 支持作者 / Support
+
+如果这个项目对你有帮助，欢迎扫码请作者喝杯咖啡，完全自愿，感谢支持！
+
+If this project helps you, you can support the author with a small tip via WeChat Pay or Alipay. Entirely optional — thank you!
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/media/support-wechat.png" width="240" alt="WeChat Pay"><br>微信支付 WeChat Pay</td>
+    <td align="center"><img src="docs/media/support-alipay.png" width="240" alt="Alipay"><br>支付宝 Alipay</td>
+  </tr>
+</table>
