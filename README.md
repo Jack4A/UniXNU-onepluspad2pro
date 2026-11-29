@@ -261,7 +261,11 @@ repository; neither are secrets, keys, per-unit calibration, local network or st
 
 `scripts/fetch-pins.py` was first written by SorasakiHinaHusband (pull request #2).
 
-## 支持作者 / Support
+## 关注与支持 / Follow & Support
+
+欢迎在小红书关注作者：**爸爸的魔法工坊**（小红书号：947800577），分享项目进展和折腾日常。
+
+Follow the author on Xiaohongshu (RED): 爸爸的魔法工坊 (ID 947800577) for project updates.
 
 如果这个项目对你有帮助，欢迎扫码请作者喝杯咖啡，完全自愿，感谢支持！
 
@@ -269,7 +273,8 @@ If this project helps you, you can support the author with a small tip via WeCha
 
 <table align="center">
   <tr>
-    <td align="center"><img src="docs/media/support-wechat.png" width="240" alt="WeChat Pay"><br>微信支付 WeChat Pay</td>
-    <td align="center"><img src="docs/media/support-alipay.png" width="240" alt="Alipay"><br>支付宝 Alipay</td>
+    <td align="center"><img src="docs/media/follow-xiaohongshu.png" width="200" alt="Xiaohongshu"><br>小红书 Xiaohongshu</td>
+    <td align="center"><img src="docs/media/support-wechat.png" width="200" alt="WeChat Pay"><br>微信支付 WeChat Pay</td>
+    <td align="center"><img src="docs/media/support-alipay.png" width="200" alt="Alipay"><br>支付宝 Alipay</td>
   </tr>
 </table>
