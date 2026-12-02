@@ -9,12 +9,21 @@ Completed:
 - independent fork and erhai development branch;
 - pinned Xiaomi graphics dependency set, including the reconstructed public k27 tree;
 - unmodified public OnePlus hardware references with file hashes and attribution;
-- strict source preparation and verification entry points.
+- strict source preparation and verification entry points;
+- GPU source adapter: OnePlus hardware inputs, C.34 firmware pins, optional SCM IRQ;
+  Xiaomi NTNL transport, user ABI, cache and DVFS implementation stay unchanged.
+
+Validation:
+- public k27 reconstruction and graphics dependency preparation passed on ARM Mac;
+- GPU source staging passed; no kernel object or device image was produced;
+- original bridge reconstruction stopped before compilation: recorded runtime
+  and public bridge patch sources do not form an applicable patch series.
+  Details: graphics-reproduction.json. No substitute graphics stack was installed.
 
 Next:
 - rebuild the complete Xiaomi Metal/Mesa/runtime combination on ARM;
 - retain Xiaomi GPU transport and generic rendering code;
-- adapt erhai memory/IRQ and panel/backlight/touch separately;
+- finish erhai memory/IRQ integration and panel/backlight/touch adapters separately;
 - implement and qualify WCD9395/PMIC host-role, VBUS and mouse enumeration;
 - produce a temporary boot image before any installation.
 

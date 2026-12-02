@@ -73,10 +73,11 @@
     }
   },
   "status": {
-    "phase": "source-bootstrap",
+    "phase": "gpu-source-adapter",
     "boot_image_available": false,
     "tested_on_erhai": false,
     "display_fixed": false,
-    "usb_mouse_fixed": false
+    "usb_mouse_fixed": false,
+    "graphics_rebuild": "blocked by recorded bridge patch mismatch"
   }
 }

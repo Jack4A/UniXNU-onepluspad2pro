@@ -1,0 +1,23 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent AND MIT
+Origin: https://github.com/yzddmr6/onepluspad-2pro-macos b5a8706dbef4931e7942011091f3eac53a27bf74, drivers/soc/gpu/a830-board.patch (SCM interrupt hunks only)
+
+--- a/package/PianoA830/adreno830/Adreno830Start.cpp
++++ b/package/PianoA830/adreno830/Adreno830Start.cpp
+@@ -1107,7 +1107,7 @@
+         board->irq_smmu_global,board->irq_smmu_cb[0],board->irq_smmu_cb[1],board->irq_smmu_cb[2],board->irq_smmu_cb[3],
+         board->irq_scm_waitq};
+     for(unsigned i=0;i<Adreno830BoardIrqCount;++i)
+-        if(!spi(irqs[i]))return refuse(failure,uint16_t(A830S0StepIrq+i),A830ReasonArgument,i,irqs[i]);
++        if(!(i == Adreno830BoardIrqCount - 1 && irqs[i] == 0) && !spi(irqs[i]))return refuse(failure,uint16_t(A830S0StepIrq+i),A830ReasonArgument,i,irqs[i]);
+     /* Three distinct streams on three distinct stream-match slots; the GPU and GMU contexts on different banks. */
+     const bool streams=board->sid_gpu!=board->sid_lpac && board->sid_gpu!=board->sid_gmu && board->sid_lpac!=board->sid_gmu &&
+         board->slot_gpu!=board->slot_lpac && board->slot_gpu!=board->slot_gmu && board->slot_lpac!=board->slot_gmu &&
+@@ -1434,7 +1434,7 @@
+     Sm8750SmcResult info={};
+     if(Sm8750ScmWaitqInfo(&d->scm,&queues,&intid,&info)!=Sm8750ScmOk || intid<32 || intid>=1020)intid=b->irq_scm_waitq;
+     uint32_t readback=0;uint64_t router=0;
+-    const IOReturn attached=spiAttach(intid,true,Sm8750ScmWaitqIrq,&d->scm,&readback,&router);
++    const IOReturn attached=spi(intid) ? spiAttach(intid,true,Sm8750ScmWaitqIrq,&d->scm,&readback,&router) : kIOReturnUnsupported;
+     if(attached==kIOReturnSuccess && (readback&A830IrqReadbackMask)==A830IrqReadbackEdge)Sm8750ScmSetIrqAttached(&d->scm,1);
+     else adreno830_status_irq_off(A830IrqOffScmWaitq);
+     adreno830_status_step(A830S2StepProbe);

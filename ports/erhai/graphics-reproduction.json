@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "source_preparation": "passed on ARM Mac",
+  "k27_tree": "544f9468b660aabbc73ee24638adabd14c274671",
+  "mesa_patch_count": 38,
+  "frontend_patch_count": 11,
+  "documented_runtime": "720ef1ce9ae2a2068999a8675717418b9416283e",
+  "bridge_build": "failed before compilation during strict patch application",
+  "old_source_lock_wrapper": "6dcd4cbb69eb5625988706de42aa8ad3009b8ee7",
+  "old_source_lock_failure": "UniXNU-turnip 527b8b7 patch 0011-rotated-turns-on-the-2d-engine.patch does not apply to the runtime after the old wrapper patches",
+  "frontend_wrapper_probe": "fb063de55cbb5429bde12a8bb55538726f8b1a0f",
+  "frontend_wrapper_failure": "bridge patch 0003-cache-device-entry-point-priming.patch does not apply to the documented runtime",
+  "interpretation": "The public recipe does not yet identify a source combination reproducing the documented prebuilt bridge. No substitute runtime or OnePlus graphics bundle was installed.",
+  "tested_on_erhai": false
+}
