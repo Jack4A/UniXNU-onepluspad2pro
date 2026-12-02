@@ -1,3 +1,5 @@
+> **一加 Pad 2 Pro 移植分支：** 本分支以小米仓库为基底，进度见[移植状态](ports/erhai/STATUS.txt)。当前尚未生成一加启动镜像；下文小米功能和实测记录仍指上游小米设备。
+
 [English](README.md) | 简体中文
 
 # UniXNU-piano

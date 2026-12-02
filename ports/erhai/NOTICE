@@ -1,0 +1,6 @@
+Hardware references imported from yzddmr6/onepluspad-2pro-macos,
+commit b5a8706dbef4931e7942011091f3eac53a27bf74.
+Original authors and SPDX notices remain in the imported files. These files
+are reference inputs only; they do not replace Xiaomi's graphics implementation.
+The per-file source paths and SHA-256 values are in port.lock.json.
+The complete fork retains lenzhang/UniXNU-xiaomipad8pro history and attribution.
