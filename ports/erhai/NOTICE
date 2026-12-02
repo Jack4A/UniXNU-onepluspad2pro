@@ -4,3 +4,23 @@ Original authors and SPDX notices remain in the imported files. These files
 are reference inputs only; they do not replace Xiaomi's graphics implementation.
 The per-file source paths and SHA-256 values are in port.lock.json.
 The complete fork retains lenzhang/UniXNU-xiaomipad8pro history and attribution.
+
+The graphics source profile is recorded in port.lock.json. It uses
+Droid-VM/NativeMetal e4015b31fe173f331efc5a18c64dce9a3d404f66,
+the macOS conversion change f750b2222164fbffb846c52f990ad93f13d9b1b5,
+and metal2vulkan 624bab3918de5b978e1101517abca2b4fa426565, with the
+Xiaomi frontend fixes and pinned Turnip/Mesa patch series. NativeMetal and
+the frontend ports retain their MIT attribution. Mesa retains its own licenses.
+The macOS base reconstruction also includes the Xiaomi frontend 0002 preimage.
+Two frontend patches change only unchanged context; their functional edits
+and source hashes are verified by tooling/erhai/prepare-graphics.py.
+
+The display panel adaptation derives geometry and backlight protocol from the
+public OnePlus board references and display sources at b5a8706. Generic display
+composition is Xiaomi's source; fixed-panel HiDPI scaling is an erhai addition.
+GPU memory membership and context attributes are board platform adaptations.
+
+The optional bring-up linker can consume separately supplied XNU, Apple KC
+and board bootstrap objects. Those artifacts are not included in this public
+repository. It retains external metadata/attribution and records module origins;
+linking them is not a claim that the whole OS was rebuilt from Xiaomi sources.

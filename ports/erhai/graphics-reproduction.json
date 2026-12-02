@@ -5,11 +5,40 @@
   "mesa_patch_count": 38,
   "frontend_patch_count": 11,
   "documented_runtime": "720ef1ce9ae2a2068999a8675717418b9416283e",
-  "bridge_build": "failed before compilation during strict patch application",
+  "bridge_build": "erhai-source-v1 passed on native ARM64 Linux",
   "old_source_lock_wrapper": "6dcd4cbb69eb5625988706de42aa8ad3009b8ee7",
   "old_source_lock_failure": "UniXNU-turnip 527b8b7 patch 0011-rotated-turns-on-the-2d-engine.patch does not apply to the runtime after the old wrapper patches",
   "frontend_wrapper_probe": "fb063de55cbb5429bde12a8bb55538726f8b1a0f",
   "frontend_wrapper_failure": "bridge patch 0003-cache-device-entry-point-priming.patch does not apply to the documented runtime",
-  "interpretation": "The public recipe does not yet identify a source combination reproducing the documented prebuilt bridge. No substitute runtime or OnePlus graphics bundle was installed.",
-  "tested_on_erhai": false
+  "interpretation": "The documented prebuilt bridge is not reproduced. The fork uses a fully pinned public source profile with all Xiaomi frontend fixes, retaining the Xiaomi NTNL transport. First bring-up uses explicitly supplied external XNU/board bootstrap inputs; physical graphics, DPI and USB mouse validation remain pending.",
+  "tested_on_erhai": false,
+  "documented_prebuilt_reproduced": false,
+  "active_source_profile": {
+    "bridge_source_profile": "erhai-source-v1",
+    "bridge_source_runtime": "624bab3918de5b978e1101517abca2b4fa426565",
+    "bridge_source_wrapper": "e4015b31fe173f331efc5a18c64dce9a3d404f66",
+    "bridge_source_patch_count": 45,
+    "bridge_source_tree": "983f418779e8c39fa6a3e6a8f7878af3468f0bbd",
+    "frontend_source": "e4015b31fe173f331efc5a18c64dce9a3d404f66",
+    "frontend_source_tree": "32a4ee2c30e431bd6083850ab45b2d354bec8d27",
+    "frontend_source_sha256": "76139b2e04ea34e46b51231a5e30f012dbdb027971e23f5fb83cb49bf03b4087",
+    "frontend_base_patch_sha256": "7204a145ad36a5f3385819096b4ddaed75d1888f28384c910419a2f9e8ba9f1f",
+    "frontend_base_sha256": "6d7b062a25a56813af943c94b636c448f96bca36aab516908e26518950ca5d37",
+    "frontend_final_sha256": "a6c944818663c853ec56693daa0dabb5a4b2099a14ceffd46adbbf7dc784b43a"
+  },
+  "native_mac_build": "Mesa and signed NativeAdrenoMetal.bundle passed; arm64e plugin and bridge",
+  "strict_patch_counts": {
+    "mesa": 38,
+    "runtime": 45,
+    "frontend": 11
+  },
+  "frontend_context_ports": "0006 and 0007 retain byte-identical functional edits; unchanged context rebased and hash-checked",
+  "validation": [
+    "upstream graphics host simulation passed (no physical GPU execution)",
+    "ad-hoc bundle signature deep/strict verification passed",
+    "no checkout-dependent load strings",
+    "managed-memory regression test passed on ARM with ASan/UBSan",
+    "HiDPI full-panel scaling regression test passed on ARM with ASan/UBSan",
+    "new GPU and display drivers compiled and KC vtable/segment checks passed"
+  ]
 }

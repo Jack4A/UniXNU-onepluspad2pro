@@ -1,0 +1,517 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Origin: Xiaomi 5ba8df8 display with board geometry derived from yzddmr6/onepluspad-2pro-macos b5a8706, drivers/soc/display/dpu and the attributed board references.
+
+Use erhai geometry and backlight protocol. Retain inherited panel timing, disable piano-specific refresh/panel commands, and validate physical display pages against XNU managed memory.
+
+--- a/package/PianoDpu/DpuFlip.cpp
++++ b/package/PianoDpu/DpuFlip.cpp
+@@ -44,7 +44,9 @@
+ 
+ extern "C" task_t kernel_task;
+ extern "C" volatile int32_t piano_dpu_stage;
++extern "C" boolean_t pmap_valid_address(uint64_t physical);
+ extern "C" uint64_t gPhysBase, gPhysSize;
++extern "C" int arm_aperture_contains_pa(unsigned long long);
+ extern "C" vm_offset_t phystokv_range(uint64_t pa, vm_size_t *length);
+ extern "C" boolean_t pmap_valid_page(ppnum_t pn);
+ extern "C" unsigned pmap_cache_attributes(ppnum_t pn);
+@@ -55,6 +57,11 @@
+ #endif
+ 
+ namespace pianodpu {
++namespace smmu {
++bool managedPage(uint64_t pa) { return pmap_valid_address(pa); }
++uint64_t dramEnd() { return gPhysBase + gPhysSize; }
++}
++
+ namespace {
+ 
+ using pianoirq::dsb;
+@@ -214,8 +221,7 @@
+ 
+ bool aperturePage(uint64_t pa)
+ {
+-  return page_size == 4096 && !(pa & 4095) && pa >= gPhysBase &&
+-         gPhysSize >= 4096 && pa - gPhysBase <= gPhysSize - 4096 &&
++  return page_size == 4096 && !(pa & 4095) && arm_aperture_contains_pa(pa) &&
+          pmap_valid_page(ppnum_t(pa >> 12));
+ }
+ 
+--- a/package/PianoDpu/DpuHw.h
++++ b/package/PianoDpu/DpuHw.h
+@@ -6,7 +6,7 @@
+ // panel XML in the piano UEFI trees ("XML"). docs/drivers/dpu.md has the same facts with their state (verified / inferred /
+ // needs-boot). Offsets are from the block's base; the absolute address is base + offset.
+ #pragma once
+-#include <stdint.h>
++#include "ErhaiDpuBoard.h"
+ 
+ namespace pianodpu {
+ 
+@@ -27,16 +27,6 @@
+ constexpr uint64_t kSmmu = 0x15000000, kSmmuBytes = 0x100000;   // apps SMMU (qcom,sm8750-smmu-500), 1 MiB
+ constexpr uint64_t kTlmm = 0x0f100000;        // main TLMM, pin n at + n * 0x1000 (CFG +0, IO +4)
+ constexpr uint32_t kTlmmStride = 0x1000;
+-constexpr unsigned kPanelIdGpio = 100;        // DT panel id-gpios: low = p81 42-02-0a, high = p81 35-02-0b (panel nt36532_variants)
+-
+-// The GOP / splash framebuffer the boot loader left scanning out (DT splash_region@fc800000 no-map, chosen/framebuffer
+-// x8r8g8b8 3200x2136 stride 0x3200; NativeGopDisplay's PE_state.video).
+-constexpr uint64_t kSplash = 0xfc800000, kSplashBytes = 0x2b00000;
+-constexpr uint32_t kPanelWidth = 3200, kPanelHeight = 2136, kSplashStride = 12800;
+-// XNU's whole DRAM window (dts/piano.dts memory@8c0000000, 13 GiB): every IOSurface lives above 4 GiB, so a 32-bit DPU fetch
+-// address (below) can reach a surface only through an SMMU translation.
+-constexpr uint64_t kXnuDramBase = 0x8c0000000ull, kXnuDramEnd = 0xc00000000ull;
+-
+ // The DPU's SMMU streams: DT iommus = <&apps_smmu 0x800 0x2> (so 0x800 and 0x802); the stock overlay adds 0x801 (secure bank).
+ constexpr uint16_t kStreamDpu = 0x800, kStreamDpuMask = 0x2, kStreamDpuSecure = 0x801;
+ 
+@@ -170,21 +160,7 @@
+ constexpr uint32_t kDsiTimingWords[3] = {0x1e4, 0x1e8, 0x1ec};
+ 
+ // ------------------------------------------------------------------------------------------------------- the panel's modes
+-// The Ubuntu piano panel driver's modes (panel piano_display_modes; XML: per-DSI HFP 117, HSYNC 16, HBP 16 at 120 Hz): the link
+-// runs at a fixed 1197.5 Mbit/s per lane (XML DSIBitClockFrequency, 4 lanes), the horizontal front porch selects 144/120/90 Hz,
+-// and lower rates of the 120 Hz group (60, also 50/48/30 in SunUEFI) only lengthen the vertical front porch. Full-panel numbers.
+-struct Mode {
+-  unsigned hz, hfp, vfp;   // hsync 32, hbp 32, vsync 2, vbp 104 in every mode
+-  uint8_t b2, b3;          // the panel's rate-group registers (DCS 0xB2/0xB3 on page 0x10), sent before sleep-out
+-};
+-constexpr Mode kModes[] = {
+-  {144, 42, 68, 0x00, 0x00}, {120, 234, 68, 0x91, 0x40}, {90, 618, 68, 0x00, 0x80}, {60, 234, 68 + 2310, 0x91, 0x40},
+-};
+-constexpr unsigned kHsync = 32, kHbp = 32, kVsync = 2, kVbp = 104;
+-constexpr unsigned modeHtotal(const Mode &m) { return kPanelWidth + m.hfp + kHsync + kHbp; }
+-constexpr unsigned modeVtotal(const Mode &m) { return kPanelHeight + m.vfp + kVsync + kVbp; }
+-
+-// Ubuntu's simplefb 120 Hz OPP reference (chosen/framebuffer). PianoDpu does not issue this vote.
+-constexpr uint64_t kSplashAvgKBps = 3280896, kSplashPeakKBps = 4257792;
++constexpr unsigned modeHtotal(const Mode &m) { return kPanelWidth + m.hfp + m.hsync + m.hbp; }
++constexpr unsigned modeVtotal(const Mode &m) { return kPanelHeight + m.vfp + m.vsync + m.vbp; }
+ 
+ }  // namespace pianodpu
+--- a/package/PianoDpu/DpuModes.h
++++ b/package/PianoDpu/DpuModes.h
+@@ -97,7 +97,7 @@
+   g.skew = skew;
+   g.vsync = l.vsyncWidth / htotal;
+   const unsigned syncBp = (l.dispVStart - skew) / htotal;
+-  if (g.vsync != kVsync || syncBp != kVsync + kVbp) {
++  if (g.vsync != kModes[0].vsync || syncBp != kModes[0].vsync + kModes[0].vbp) {
+     g.why = "the vertical sync or back porch is not the panel's (2 + 104 lines)";
+     return g;
+   }
+@@ -111,7 +111,7 @@
+   }
+   if (l.progFetch) {   // msm: (vtotal - lines) * htotal + 1; any other offset within the line kept as found
+     const unsigned vtotal = l.period / htotal, at = l.progFetch - 1;
+-    if (l.period % htotal || at / htotal >= vtotal || at / htotal < kVsync + kVbp + kPanelHeight) {
++    if (l.period % htotal || at / htotal >= vtotal || at / htotal < kModes[0].vsync + kModes[0].vbp + kPanelHeight) {
+       g.why = "the programmable fetch start is not inside the vertical front porch";
+       return g;
+     }
+@@ -247,21 +247,9 @@
+   DcsWrite w[4];
+   unsigned count = 0;
+ };
+-inline bool sameGroup(const Mode &a, const Mode &b) { return a.b2 == b.b2 && a.b3 == b.b3; }
+-inline RateGroup rateGroup(const Mode &m, bool b2First)
+-{
+-  RateGroup r;
+-  r.w[r.count++] = {0xff, 0x10};
+-  r.w[r.count++] = {0xfb, 0x01};
+-  if (b2First) {
+-    r.w[r.count++] = {0xb2, m.b2};
+-    r.w[r.count++] = {0xb3, m.b3};
+-  } else {
+-    r.w[r.count++] = {0xb3, m.b3};
+-    r.w[r.count++] = {0xb2, m.b2};
+-  }
+-  return r;
+-}
+-
+-}  // namespace modes
+-}  // namespace pianodpu
++// XN242 does not use the donor panel's DCS rate-group protocol.
++inline bool sameGroup(const Mode &, const Mode &) { return false; }
++inline RateGroup rateGroup(const Mode &, bool) { return {}; }
++
++} // namespace modes
++} // namespace pianodpu
+--- a/package/PianoDpu/DpuSlices.cpp
++++ b/package/PianoDpu/DpuSlices.cpp
+@@ -55,7 +55,6 @@
+ #include "DpuPcc.h"
+ #include "DpuNightShift.h"
+ #include "DpuPanel.h"
+-#include "DpuBandwidth.h"
+ #include "DpuModeSwitch.h"
+ #include "DpuFlipKernel.h"
+ 
+@@ -84,6 +83,11 @@
+ {
+   if (gArgsRead) return;
+   gA = readStartupArgs(PE_parse_boot_argn, PE_parse_boot_arg_str);
++  // XN242 inherits the firmware video timing; KTZ8868 owns panel blanking.
++  gA.refresh = gA.modeHz = 0;
++  gA.panel = false;
++  if (gA.level >= 2) gA.ahbVote = 1;
++  gA.panelTrace = false;
+   if (gA.panelTrace && !gPanelTrace) {   // zero-filled = an empty ring (total 0)
+     gPanelTrace = static_cast<panel::TraceRing *>(IOMallocZero(sizeof(panel::TraceRing)));
+     if (!gPanelTrace) {
+@@ -150,62 +154,9 @@
+   return gPages[gPageCount++].va;
+ }
+ 
+-IOMemoryMap *mapVoteRange(uint64_t base, uint32_t size)
+-{
+-  IODeviceMemory *memory = IODeviceMemory::withRange(base, size);
+-  IOMemoryMap *map = memory ? memory->map(kIOMapAnywhere | kIOMapInhibitCache) : nullptr;
+-  if (memory) memory->release();
+-  return map;
+-}
+-
+-bool voteDisplayBandwidth(const Mode &mode)
+-{
+-  // sm8750.dtsi aop-cmd-db and apps_rsc/DRV-2. Copy cmd-db once and use the
+-  // same validated parser and serialized ACTIVE TCS transport as PianoA830.
+-  IOMemoryMap *dbMap = mapVoteRange(0x81c60000, Sm8750CmdDbBytes);
+-  if (!dbMap) {
+-    note("mode: MM0 command database unavailable");
+-    return false;
+-  }
+-  const auto read = [](void *base, uint32_t offset) { return rd32(uintptr_t(base) + offset); };
+-  const Sm8750RpmhIo dbIo{reinterpret_cast<void *>(uintptr_t(dbMap->getVirtualAddress())), read, nullptr, nullptr};
+-  auto *db = static_cast<Sm8750CmdDb *>(IOMallocData(sizeof(Sm8750CmdDb)));
+-  uint32_t addr = 0, unit = 0;
+-  uint16_t width = 0;
+-  uint8_t vcd = 0;
+-  int rc = db ? Sm8750CmdDbCopy(&dbIo, db) : Sm8750RpmhIoError;
+-  if (!rc) rc = Sm8750CmdDbBcm(db, "MM0", &addr, &unit, &width, &vcd);
+-  if (db) IOFreeData(db, sizeof(Sm8750CmdDb));
+-  dbMap->release();
+-  const auto vote = modes::mm0Vote(mode, unit, width);
+-  if (rc || !vote.average || !vote.peak) {
+-    note("mode: MM0 missing or invalid in cmd-db (%d, unit %u, width %u)", rc, unit, unsigned(width));
+-    return false;
+-  }
+-
+-  IOMemoryMap *drv = mapVoteRange(0x16520000, 0x10000);
+-  if (!drv) {
+-    note("mode: MM0 apps DRV-2 unavailable");
+-    return false;
+-  }
+-  const Sm8750RpmhIo rpmh{
+-      reinterpret_cast<void *>(uintptr_t(drv->getVirtualAddress())), read,
+-      [](void *base, uint32_t offset, uint32_t value) { wr32(uintptr_t(base) + offset, value); },
+-      [](void *, unsigned us) { if (us >= 1000) IOSleep(us / 1000); else IODelay(us); }};
+-  const Sm8750RpmhCmd cmd{addr, Sm8750BcmCommand(1, 1, vote.average, vote.peak)};
+-  Sm8750RpmhResult result;
+-  rc = Sm8750RpmhWriteActive(&rpmh, &cmd, 1, 1, &result);
+-  drv->release();
+-  note("mode: MM0 AB/IB %u/%u kB/s, aux %u/%u vcd %u, cmd %#x=%#x, RPMh %d step %u slot %u status %#x",
+-       modes::scanoutAvgKBps(mode), modes::kMm0PeakKBps, unit, unsigned(width), unsigned(vcd), addr, cmd.data,
+-       rc, result.step, result.tcs, result.command[0]);
+-  // Keep an acknowledged vote until reboot, including after a timing rollback.
+-  // This transaction does not save the inherited DRV-2 vote.
+-  return rc == Sm8750RpmhOk;
+-}
+-
+ struct KernelIo {
+-  bool voteModeBandwidth(const Mode &mode) { return voteDisplayBandwidth(mode); }
++  // Firmware owns the fixed XN242 mode; no foreign-panel bandwidth transaction.
++  bool voteModeBandwidth(const Mode &) { return false; }
+   uint32_t rd(uint64_t pa)
+   {
+     const uintptr_t va = pa & 3u ? 0 : pageVa(pa);
+@@ -356,7 +307,9 @@
+     return false;
+   }
+   gPath = p;
+-  if (!gA.modesEnabled()) gHz = p.link[0].vtotal == kVtotal60 ? 60 : 120;
++  gHz = 0;
++  for (const Mode &mode : kModes)
++    if (p.link[0].vtotal == modeVtotal(mode)) gHz = mode.hz;
+   return true;
+ }
+ 
+@@ -978,22 +931,8 @@
+     return;
+   }
+   gPath = p;
+-  gHz = p.link[0].vtotal == kVtotal60 ? 60 : 120;
++  gHz = 120;
+   bool modeReady = false;
+-  if (gA.modesEnabled()) {
+-    const uint32_t id = gIo.rd(kTlmm + uint64_t(kPanelIdGpio) * kTlmmStride + 4);
+-    if (id != UINT32_MAX) {
+-      const modes::LinkLive live[] = {modes::readTiming(gIo, gPath.link[0], 0), modes::readTiming(gIo, gPath.link[1], 1)};
+-      gHz = modes::classify(live).hz;
+-      gBoe = (id & 1u) != 0;
+-      modeReady = true;
+-      note("mode: piano-dpu-modes=%u, %s, %s, DSI timing shadow %s",
+-           gA.modeHz == modes::kBootModeHz ? 1u : gA.modeHz, panelModule(id), rateOrder(id),
+-           refresh::dbName(refresh::Db(gA.refreshDb)));
+-    } else {
+-      note("mode: panel ID unavailable; switching off");
+-    }
+-  }
+   const bool refreshWrites = gA.refresh && gA.refresh != kRefreshPlan;
+   bool countEn = true;
+   if (gA.panel) {
+@@ -1143,7 +1082,7 @@
+     *result = kIOReturnSuccess;
+     return true;
+   }
+-  if (name->isEqualTo("PianoDpuSwap")) {
++  if (gA.refresh && name->isEqualTo("PianoDpuSwap")) {
+     IOLockLock(gLock);
+     ++gS.swapCalls;
+     const bool wake = gS.policy.swap(nowMs());
+@@ -1200,7 +1139,7 @@
+     *result = f.ok ? kIOReturnSuccess : kIOReturnUnsupported;
+     return true;
+   }
+-  if (name->isEqualTo("PianoDpuPanel")) {
++  if (gA.panel && name->isEqualTo("PianoDpuPanel")) {
+     IOLockLock(gLock);
+     if (!gA.panel && gA.nightShift) {   // M4 without M5a: the display power for the PCC replay, a notify (the worker does the rest)
+       ++gS.panelCalls;
+--- a/package/PianoDpu/DpuSlices.h
++++ b/package/PianoDpu/DpuSlices.h
+@@ -40,7 +40,7 @@
+ // VFP change keeps it: 1e9 / (120 * 2310) ns.
+ constexpr uint32_t kLineNs = 3608;
+ constexpr unsigned kVtotal120 = 2310, kVtotal60 = 4620;
+-constexpr unsigned kVActiveEnd = kVsync + kVbp + kPanelHeight;   // 2242: the first VFP line, the same in both modes
++constexpr unsigned kVActiveEnd = kModes[0].vsync + kModes[0].vbp + kPanelHeight;   // 2242: the first VFP line, the same in both modes
+ 
+ // Absolute addresses.
+ constexpr uint64_t intfReg(unsigned i, uint32_t off) { return kMdp + kIntfBase + uint64_t(kIntfStride) * i + off; }
+--- a/package/PianoDpu/DpuSmmu.h
++++ b/package/PianoDpu/DpuSmmu.h
+@@ -86,6 +86,10 @@
+ static_assert(slotIova(kSlots) <= 0x80000000u, "the windows stay below 2 GiB, out of the identity range");
+ static_assert((kWindowBase >> 30) == 0 && ((slotIova(kSlots) - 1) >> 30) == 0, "every window under L1[0]");
+ 
++// XNU's managed pages include disjoint grants and exclude reserved holes.
++bool managedPage(uint64_t pa);
++uint64_t dramEnd();
++
+ struct Tables {
+   uint64_t *cpu = nullptr;   // kTablePages * 512 descriptors as the CPU writes them (cacheable; cleaned before the SMMU walks)
+   uint64_t pa = 0;           // physical address of page 0 (4 KiB aligned, the pages contiguous)
+@@ -118,11 +122,11 @@
+     return false;
+   }
+   for (unsigned i = 0; i < count; ++i)
+-    if ((pages[i] & 0xfffu) || pages[i] < kXnuDramBase || pages[i] >= kXnuDramEnd) {
++    if ((pages[i] & 0xfffu) || !managedPage(pages[i])) {
+       *why = "a page outside XNU's RAM or not 4 KiB aligned";
+       return false;
+     }
+-  if ((guardPa & 0x3fffu) || guardPa < kXnuDramBase || guardPa >= kXnuDramEnd) {
++  if ((guardPa & 0x3fffu) || !managedPage(guardPa) || !managedPage(guardPa + 0x3000)) {
+     *why = "the guard page";
+     return false;
+   }
+@@ -232,7 +236,7 @@
+     return p;
+   }
+   p.pasize = oas > 5 ? 5 : oas;
+-  if ((kXnuDramEnd - 1) >> kPaBits[p.pasize]) {
++  if ((dramEnd() - 1) >> kPaBits[p.pasize]) {
+     p.why = "the output size does not cover XNU's RAM";
+     return p;
+   }
+--- a/package/PianoDpu/DpuSnapshot.h
++++ b/package/PianoDpu/DpuSnapshot.h
+@@ -129,7 +129,7 @@
+     }
+   } io{load, s.loads};
+   s.m5 = m5;
+-  s.panelIdIo = io.rd(kTlmm + uint64_t(kPanelIdGpio) * kTlmmStride + 4);
++  s.panelIdIo = UINT32_MAX; // OnePlus panel has no donor ID GPIO.
+   s.path = slices::readPath(io, hwGatedAhb, true);
+   if (!s.path.clocks.readable) {
+     s.vfpVerdict = s.path.why;
+@@ -251,7 +251,7 @@
+   out.line("snapshot %llu at %llu us: %u loads, 0 stores; gate %s (gcc disp ahb %08x, gdsc %08x, ahb %08x, mdp %08x, byte %08x/%08x, "
+            "pclk %08x/%08x); panel id io %08x (%s, rate group %s)",
+            (unsigned long long)serial, (unsigned long long)atUs, s.loads, g.readable ? "open" : g.why, g.gccDispAhb, g.gdsc, g.ahb, g.mdp,
+-           g.byte[0], g.byte[1], g.pclk[0], g.pclk[1], s.panelIdIo, panelModule(s.panelIdIo), rateOrder(s.panelIdIo));
++           g.byte[0], g.byte[1], g.pclk[0], g.pclk[1], s.panelIdIo, ERHAI_DPU_PANEL_NAME, "firmware timing");
+   if (!s.readable) {
+     out.line("snapshot: nothing of MDSS, the DPU or DSI was read (the gate is closed)");
+     return;
+--- a/package/PianoDpu/DpuSurvey.h
++++ b/package/PianoDpu/DpuSurvey.h
+@@ -69,7 +69,6 @@
+   IntfRegs intfs[kIntfCount]{};
+   DsiRegs dsi[2]{};
+   bool dsiRead[2] = {false, false};   // a controller is read only with its byte and pixel clocks on
+-  uint32_t panelIdCfg = 0, panelIdIo = 0;
+   unsigned loads = 0;
+ };
+ 
+@@ -272,21 +271,10 @@
+ }
+ 
+ template <class Load>
+-void surveyPanelId(Survey &s, Load load)
+-{
+-  const uint64_t page = kTlmm + uint64_t(kPanelIdGpio) * kTlmmStride;
+-  s.panelIdCfg = load(page);
+-  s.panelIdIo = load(page + 4);
+-  s.loads += 2;
+-}
+-
+-// The whole survey: the gate first, the display blocks only behind it, the panel ID pin always.
+-template <class Load>
+ void survey(Survey &s, Load load)
+ {
+   s.clocks = surveyClocks(load, &s.loads);
+   if (s.clocks.readable) surveyDpu(s, load);
+-  surveyPanelId(s, load);
+ }
+ 
+ // The frame and line counters of INTF1/INTF2 only (the refresh measurement reads them twice): 4 loads.
+@@ -570,8 +558,8 @@
+ {
+   const unsigned hfp = bonded ? 2 * t.hfp : t.hfp, hsync = bonded ? 2 * t.hsync : t.hsync, hbp = bonded ? 2 * t.hbp : t.hbp;
+   for (unsigned i = 0; i < sizeof kModes / sizeof kModes[0]; ++i)
+-    if (kModes[i].hfp == hfp && hsync == kHsync && hbp == kHbp && t.vtotal == modeVtotal(kModes[i]) && t.vsync == kVsync &&
+-        t.vbp == kVbp && t.vactive == kPanelHeight)
++    if (kModes[i].hfp == hfp && hsync == kModes[i].hsync && hbp == kModes[i].hbp && t.vtotal == modeVtotal(kModes[i]) && t.vsync == kModes[i].vsync &&
++        t.vbp == kModes[i].vbp && t.vactive == kPanelHeight)
+       return int(i);
+   return -1;
+ }
+@@ -586,11 +574,6 @@
+ }
+ // The INTF pixel clock the measured refresh implies (VSYNC_PERIOD_F0 clocks per frame), in kHz.
+ inline uint64_t intfPixelKHz(uint64_t milliHz, uint32_t vsyncPeriod) { return milliHz * vsyncPeriod / 1000000; }
+-
+-// The panel module from the ID pin's input level (TLMM IO bit 0).
+-inline const char *panelModule(uint32_t io) { return (io & 1u) ? "p81 35-02-0b" : "p81 42-02-0a"; }
+-// Its rate-group register order (XML / panel driver): 42-02-0a writes 0xB3 then 0xB2, 35-02-0b 0xB2 then 0xB3.
+-inline const char *rateOrder(uint32_t io) { return (io & 1u) ? "B2 then B3" : "B3 then B2"; }
+ 
+ // --------------------------------------------------------------------------------------------- the path, in a few words
+ struct Path {
+--- a/package/PianoDpu/PianoDpu.cpp
++++ b/package/PianoDpu/PianoDpu.cpp
+@@ -46,7 +46,8 @@
+ void dpuSlicesReadArgs();
+ void dpuSlicesStart(IOService *dpu);
+ bool dpuSlicesPlatformFunction(const OSSymbol *name, void *p1, void *p2, void *p3, IOReturn *result);
+-void dpuSnapshotStart(uint32_t level, uint32_t ahbVote);   // DpuSnapshot.cpp: machdep.piano_dpu_snapshot with piano-dpu-snapshot=1
++
++void dpuSnapshotStart(uint32_t level, uint32_t ahbVote);
+ 
+ extern "C" {
+ // Post-mortem breadcrumb (also in the console log): the last stage reached, negative when it failed there.
+@@ -550,7 +551,7 @@
+     }
+   snprintf(summary, size, "pipes %s stride %u ctl%d lm %s intf %s dsc %s %s %llu.%03llu Hz smmu %s bank %u panel %s",
+            pipes, p.stride, p.ctl, lms, intfs, dsc, p.view.video ? "video" : "command", (unsigned long long)(hz / 1000),
+-           (unsigned long long)(hz % 1000), routeWord, bank, panelModule(s.panelIdIo));
++           (unsigned long long)(hz % 1000), routeWord, bank, ERHAI_DPU_PANEL_NAME);
+ }
+ 
+ }  // namespace
+@@ -598,8 +599,8 @@
+   }
+   thread_deallocate(t);
+   dpuSlicesStart(this);
++  dpuSnapshotStart(gArgs.level, gArgs.ahbVote);
+   if (gArgs.level >= 2) registerService();   // publish after the slice callouts can accept requests
+-  dpuSnapshotStart(gArgs.level, gArgs.ahbVote);
+   return true;
+ }
+ 
+@@ -653,9 +654,6 @@
+   } else {
+     stage(2, "MDSS, DPU and DSI skipped: the gate is closed (docs/drivers/dpu.md section 8: the next step)");
+   }
+-  surveyPanelId(s, load);
+-  note("panel id gpio%u: cfg %08x io %08x -> %s (rate-group registers %s)", kPanelIdGpio, s.panelIdCfg, s.panelIdIo,
+-       panelModule(s.panelIdIo), rateOrder(s.panelIdIo));
+   SmmuSurvey m;
+   if (gArgs.smmu) {
+     stage(3, gArgs.smmu >= 3 ? "SMMU streams 0x800-0x803, their bank and its translation of the splash (read only)"
+@@ -704,5 +702,5 @@
+   note("done: %llu MMIO loads, %llu stores%s; %u pages mapped, %u map failures", (unsigned long long)gLoads,
+        (unsigned long long)gStores, gStores ? " (piano-dpu-ahb-vote's, GCC_DISP_AHB_CBCR only)" : "", gPageCount, gMapFailures);
+   unmapAll();
+-  if (gArgs.level >= 2) flipRun(this, s, m, gArgs.smmu);   // B1b: DpuFlip.cpp, its own mappings and stores
+-}
++  if (gArgs.level >= 2 && s.clocks.readable) flipRun(this, s, m, gArgs.smmu);   // B1b: DpuFlip.cpp, its own mappings and stores
++}
+--- a/package/NativeGopDisplay/GopShot.h
++++ b/package/NativeGopDisplay/GopShot.h
+@@ -1,4 +1,5 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
++// Origin: https://github.com/lenzhang/UniXNU-xiaomipad8pro 751a0a12a6169c1af1d1d9f3e2b7ae2a8bd004cb, adapted for XN242.
+ // Version 1 of machdep.native_gop_display_shot: header followed by tightly packed little-endian pixels.
+ // format is the IOSurface FourCC for a flip, or BGRA for the boot framebuffer.
+ #pragma once
+@@ -8,8 +9,8 @@
+ 
+ #define GOP_SHOT_SYSCTL "machdep.native_gop_display_shot"
+ #define GOP_SHOT_VERSION 1u
+-#define GOP_SHOT_WIDTH 3200u
+-#define GOP_SHOT_HEIGHT 2136u
++#define GOP_SHOT_WIDTH 3392u
++#define GOP_SHOT_HEIGHT 2400u
+ #define GOP_SHOT_ROW_BYTES (GOP_SHOT_WIDTH * 4u)
+ #define GOP_SHOT_CHUNK_BYTES 65536u
+ #define GOP_SHOT_BGRA8 0x42475241u        // 'BGRA', 8 bits per channel
+--- a/package/NativeGopDisplay/NativeGopDisplay.cpp
++++ b/package/NativeGopDisplay/NativeGopDisplay.cpp
+@@ -1696,10 +1696,13 @@
+         return;
+     uint64_t bits = 0;
+     memcpy(&bits, rec + kRecBrightnessNits, sizeof bits);
+-    const int32_t fixed = swapNitsFixed(bits);
++    const bool zero = (bits << 1) == 0;
++    if (!zero && ((bits >> 63) || ((bits >> 52) & 0x7ffu) == 0x7ffu))
++        return;
++    const int32_t decoded = swapNitsFixed(bits);
++    const int32_t fixed = !zero && !decoded ? 1 : decoded;
+     if (fixed == fSwapNitsLast)
+         return;
+-    fSwapNitsLast = fixed;
+     if (!fBacklight) {
+         OSDictionary *match = IOService::serviceMatching("PianoBacklight");
+         IOService *backlight = match ? IOService::copyMatchingService(match) : nullptr;
+@@ -1711,10 +1714,17 @@
+     }
+     const IOReturn r = fBacklight->callPlatformFunction("PianoBacklightNits", false, reinterpret_cast<void *>(uintptr_t(uint32_t(fixed))),
+                                                         nullptr, nullptr, nullptr);
+-    if (++fSwapNitsSent <= 8 || fSwapNitsSent % 64 == 0)
++    if (r == kIOReturnSuccess) {
++        fSwapNitsLast = fixed;
++        setProperty("erhai-swap-brightness-nits-16.16", uint64_t(uint32_t(fixed)), 32);
++        setProperty("erhai-swap-brightness-count", uint64_t(++fSwapNitsSent), 32);
++    }
++    if (r == kIOReturnSuccess && (fSwapNitsSent <= 8 || fSwapNitsSent % 64 == 0))
+         GOPLOG("PianoSwapBrightnessV1 swap brightness 16.16 %d to PianoBacklight: %#x (%u sent)\n", fixed, r, fSwapNitsSent);
+ }
+ 
++// piano-backlight=2: every call, with both power states as they are (PianoBacklight logs their raw values, so an intermediate state
++// WindowServer might use for dimming shows up), only records a request there: nothing waits for the backlight's I2C.
+ void NativeGopDisplay::backlightCallout(bool on)
+ {
+     if (!fBacklight) {
+@@ -3180,8 +3190,8 @@
+ static bool appendTiming(OSArray *timings, OSArray *colors, uint32_t id, uint32_t width, uint32_t height, unsigned hz,
+                          const pianodpu::Mode *mode)
+ {
+-    const uint32_t hsync = mode ? pianodpu::kHsync : 32, hbp = mode ? pianodpu::kHbp : 80, hfp = mode ? mode->hfp : 48;
+-    const uint32_t vsync = mode ? pianodpu::kVsync : 6, vbp = mode ? pianodpu::kVbp : 14, vfp = mode ? mode->vfp : 3;
++    const uint32_t hsync = mode ? mode->hsync : 32, hbp = mode ? mode->hbp : 80, hfp = mode ? mode->hfp : 48;
++    const uint32_t vsync = mode ? mode->vsync : 6, vbp = mode ? mode->vbp : 14, vfp = mode ? mode->vfp : 3;
+     const uint32_t htotal = width + hsync + hbp + hfp, vtotal = height + vsync + vbp + vfp;
+     uint8_t data[80] = {};
+     at<uint32_t>(data, 4) = htotal;

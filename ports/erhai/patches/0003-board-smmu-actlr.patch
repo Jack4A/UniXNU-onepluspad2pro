@@ -1,0 +1,16 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Origin: erhai DT hardware policy, reference/drivers/soc/gpu/erhai/ErhaiGpuInputs.h
+
+Use this board's KGSL context-bank attributes instead of the 13T measurement.
+
+--- a/package/PianoA830/board/PianoA830Board.cpp
++++ b/package/PianoA830/board/PianoA830Board.cpp
+@@ -100,7 +100,7 @@
+   b->slot_gmu = 1;
+   b->cb_gpu = 0;
+   b->cb_gmu = 2;
+-  b->smmu_actlr = 0x303;   // the 13T measured that of the DT's PIANO_GPU_SMMU_ACTLR_DT only 0x303 sticks under Gunyah; piano: needs-boot
++  b->smmu_actlr = PIANO_GPU_SMMU_ACTLR_DT;   // erhai KGSL DT policy
+   b->pool_mib = piano_a830_pool_default(max_mem);   // the 13T's 512 MiB was 95 % used by the login screen alone (PianoA830.h)
+   b->qfprom_speedbin_offset = PIANO_GPU_QFPROM_SPEEDBIN_OFFSET;
+   b->speedbin_bits = PIANO_GPU_SPEEDBIN_BITS;

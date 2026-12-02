@@ -118,6 +118,31 @@ def main():
         raise SystemExit('Bridge runtime revision differs from Xiaomi pin')
     checkout(unixnu / '.cache/gpu-reference/metal2vulkan',
              'https://github.com/steelbrain/metal2vulkan.git', G['bridge_runtime'])
+    # The documented prebuilt bridge and the frontend recipe name different
+    # translator generations. Rebuild from the frontend's own source pin;
+    # retain the old inputs above solely as a reproducibility reference.
+    active = json.loads((turnip / 'scripts/data/gpu-metal-vulkan-inputs.json').read_text())['translator']['commit']
+    if active != G['bridge_source_runtime']:
+        raise SystemExit('Frontend and bridge source profile differ from the port lock')
+    metal = base / 'native-metal'
+    checkout(metal, G['bridge_wrapper_repository'], G['frontend_source'])
+    if output('git', '-C', metal, 'rev-parse', 'HEAD^{tree}') != G['frontend_source_tree']:
+        raise SystemExit('NativeMetal source tree differs from the port lock')
+    runtime = turnip / '.cache/gpu-reference/metal2vulkan'
+    checkout(runtime, 'https://github.com/steelbrain/metal2vulkan.git', active)
+    bridge_patches = [p for p in sorted((metal / 'bridge/patches').glob('*.patch'))
+                      if p.name != '0020-written-host-page-textures-in-place-at-any-size.patch']
+    bridge_patches += sorted((turnip / 'patches/metal2vulkan').glob('*.patch'))
+    bridge_patches += sorted((k27 / 'patches/metal2vulkan-macos').glob('*.patch'))
+    with tempfile.TemporaryDirectory(prefix='.bridge-index-', dir=base) as tmp:
+        import os
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / 'index'))
+        run('git', '-C', runtime, 'read-tree', 'HEAD', env=env)
+        for patch in bridge_patches:
+            run('git', '-C', runtime, 'apply', '--cached', patch, env=env)
+        tree = subprocess.check_output(['git', '-C', str(runtime), 'write-tree'], env=env, text=True).strip()
+    if tree != G['bridge_source_tree'] or len(bridge_patches) != G['bridge_source_patch_count']:
+        raise SystemExit('Patched bridge source identity differs from the port lock')
     # This unused virtgpu ABI is still included while compiling the native Turnip backend.
     submodule(unixnu, 'drivers/NativeAdreno', sources['submodules']['drivers/NativeAdreno'])
     abi = k27 / 'out/x12377/src-gpu/drivers/NativeAdreno'
@@ -133,8 +158,26 @@ def main():
     frontend_patches = sorted((ROOT / 'tooling/metal/turnip-a830/frontend').glob('*.patch'))
     if len(local_patches) + mesa['base_patch_count'] != G['mesa_patch_count'] or len(frontend_patches) != G['frontend_patch_count']:
         raise SystemExit('Xiaomi graphics patch counts differ from the port lock')
-    result = dict(k27_tree=G['k27_tree'], frontend=frontend, bridge_wrapper=wrapper,
-                  bridge_runtime=G['bridge_runtime'], mesa=mesa,
+    patch_root = base / 'graphics-patches'
+    if patch_root.exists():
+        shutil.rmtree(patch_root)
+    shutil.copytree(ROOT / 'tooling/metal/turnip-a830', patch_root)
+    overrides = json.loads((ROOT / 'ports/erhai/frontend/overrides.json').read_text())
+    for name, record in overrides.items():
+        original = patch_root / 'frontend' / name
+        replacement = ROOT / 'ports/erhai/frontend' / name
+        if hashlib.sha256(original.read_bytes()).hexdigest() != record['original_sha256'] or hashlib.sha256(replacement.read_bytes()).hexdigest() != record['ported_sha256']:
+            raise SystemExit(f'Frontend patch provenance mismatch: {name}')
+        def edits(text):
+            return ''.join(l for l in text.splitlines(True) if l.startswith(('+', '-')) and not l.startswith(('+++', '---')))
+        if edits(original.read_text()) != edits(replacement.read_text()):
+            raise SystemExit(f'Unexpected functional change in context rebase: {name}')
+        shutil.copyfile(replacement, original)
+    result = dict(k27_tree=G['k27_tree'], frontend=G['frontend_source'], bridge_wrapper=G['bridge_source_wrapper'],
+                  bridge_runtime=active, bridge_profile=G['bridge_source_profile'],
+                  bridge_source_tree=tree, bridge_source_patch_count=len(bridge_patches),
+                  documented_frontend=frontend, documented_bridge_runtime=G['bridge_runtime'], documented_wrapper=wrapper,
+                  matches_documented_prebuilt_bridge=False, mesa=mesa,
                   mesa_total_patch_count=G['mesa_patch_count'], frontend_patch_count=len(frontend_patches),
                   compiled=False, tested_on_device=False)
     (base / 'graphics-sources.json').write_text(json.dumps(result, indent=2) + '\n')

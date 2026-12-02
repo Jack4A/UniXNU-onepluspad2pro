@@ -1,31 +1,48 @@
 OnePlus Pad 2 Pro / erhai port from UniXNU-xiaomipad8pro
 
-This branch starts at Xiaomi upstream 5ba8df8. The package/, tooling/metal/,
-patches/, configs/, board.toml and unixnu.lock remain the Xiaomi sources.
-The root board.toml still selects piano. It MUST NOT be used to package an
-erhai image until the OnePlus boot, memory, display and input adapters are wired.
+Xiaomi upstream: 5ba8df86d8957842d5f6e7a26b22b492b1e2746e (HEAD checked).
+The root package/, tooling/metal/, patches/, configs/, board.toml and unixnu.lock
+remain the Xiaomi baseline. All erhai source adaptations live under ports/erhai.
+Root board.toml selects piano. NEVER package/flash its Xiaomi image on erhai.
 
-Completed:
-- independent fork and erhai development branch;
-- pinned Xiaomi graphics dependency set, including the reconstructed public k27 tree;
-- unmodified public OnePlus hardware references with file hashes and attribution;
-- strict source preparation and verification entry points;
-- GPU source adapter: OnePlus hardware inputs, C.34 firmware pins, optional SCM IRQ;
-  Xiaomi NTNL transport, user ABI, cache and DVFS implementation stay unchanged.
+Graphics source profile: erhai-source-v1
+- Mesa cecc0e9 + Turnip 527b8b7: all 38 Mesa patches.
+- NativeMetal e4015b3 + recorded macOS base + all 11 Xiaomi frontend fixes.
+- metal2vulkan 624bab3 + 45 bridge patches, nightly-2026-09-05 arm64e ABI.
+- Rebased unchanged context only in frontend patches 0006/0007; functional edits
+  and every source/base/final frontend hash are checked strictly.
+- This reconstructible source profile does NOT reproduce the documented Xiaomi
+  prebuilt bridge byte for byte. See graphics-reproduction.json for the mismatch.
+- Retains Xiaomi NTNL, GPU user ABI, cache operations, scheduling and DVFS.
 
-Validation:
-- public k27 reconstruction and graphics dependency preparation passed on ARM Mac;
-- GPU source staging passed; no kernel object or device image was produced;
-- original bridge reconstruction stopped before compilation: recorded runtime
-  and public bridge patch sources do not form an applicable patch series.
-  Details: graphics-reproduction.json. No substitute graphics stack was installed.
+Board adapters compiled:
+- C.34 GPU firmware identities and embedded images, optional SCM wait IRQ;
+- XNU managed physical pages across disjoint RAM regions; erhai SMMU attributes;
+- 3392x2400 XN242 panel, stride 13568, backlight, inherited panel timing;
+- no Xiaomi-specific MIPI panel/refresh transactions;
+- complete HiDPI desktop scaling onto the fixed panel with integer bilinear
+  filtering; native-sized frames retain upstream flipping. Scaled frames use
+  CPU composition; performance and cursor alignment require device validation.
 
-Next:
-- rebuild the complete Xiaomi Metal/Mesa/runtime combination on ARM;
-- retain Xiaomi GPU transport and generic rendering code;
-- finish erhai memory/IRQ integration and panel/backlight/touch adapters separately;
-- implement and qualify WCD9395/PMIC host-role, VBUS and mouse enumeration;
-- produce a temporary boot image before any installation.
+Validation completed on the contributor ARM Mac/native ARM64 Linux:
+- strict preparation/patches, bridge, Mesa, signed Metal bundle builds;
+- bundle deep/strict signature and checkout-path audit;
+- complete upstream graphics host simulation, including lifetime/pressure probes
+  (simulated CP; NO actual GPU execution on this host);
+- managed-page and DPI scaling regressions under ASan/UBSan;
+- GPU/display objects compiled, KC native vtable and segment checks passed.
 
-There is no new device image yet. The pre-existing tablet display corruption and
-USB mouse failure have not been fixed by creating this fork.
+Temporary integration profile:
+- New GPU, Metal, Mesa and display drivers from this fork.
+- Explicitly supplied pre-existing XNU/firmware/boot/storage and peripheral
+  components provide the board bootstrap. This is NOT a whole Xiaomi OS rebuild.
+- RAM Data, development USB shell, bounded USB/display observation, auto reset.
+- RAM image built: 218890240 bytes; APFS content and trust-cache gate passed.
+- Not booted on the tablet and not installed; waiting for a physical connection.
+
+Still unqualified on physical erhai:
+- window resize artifacts/flicker; all DPI presets and cursor alignment;
+- USB role/VBUS/enumeration/HID with the user's USB mouse;
+- the full OS/platform migration and remaining peripheral adapters.
+The existing tablet still has its earlier rejected display profile. This source
+and host validation do not establish that any reported physical failure is fixed.

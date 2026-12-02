@@ -1,4 +1,4 @@
-> **OnePlus Pad 2 Pro development fork:** The `codex/erhai-from-piano` branch starts from Xiaomi upstream. Read [port status](ports/erhai/STATUS.txt). No erhai boot image is available yet; the Xiaomi support claims below describe the upstream device.
+> **OnePlus Pad 2 Pro development fork:** The `codex/erhai-from-piano` branch starts from Xiaomi upstream. Read [port status](ports/erhai/STATUS.txt). A temporary erhai graphics/DPI bring-up image has built but is not device-tested; XNU and peripheral bootstrap inputs remain externally supplied; the Xiaomi support claims below describe the upstream device.
 
 English | [简体中文](README.zh-CN.md)
 

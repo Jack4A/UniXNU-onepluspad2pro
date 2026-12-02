@@ -1,0 +1,12 @@
+{
+  "0006-frontend-bounded-import-reclaim.patch": {
+    "original_sha256": "0664a184c02bd10dc19adf0866affb8e02b3d1aa0e05930a881c9db429566840",
+    "ported_sha256": "31a47ba5814b8ab41f44decc438b734ce8b3987f05a901bf85d6a559204a02f2",
+    "functional_edits_sha256": "ab366c0e9997a8c6d2fb6456f3251b45a7fa0cbb3a89b3dcc9f5040f3423ab5e"
+  },
+  "0007-pressure-surface-residency.patch": {
+    "original_sha256": "1bcd41bbb53ec9e632ba12b03f8cddd51c7736304162a13b1c201d022d57d0da",
+    "ported_sha256": "e7d20b631ae079387141dcd9319450b07294d162346e6e0c67d2ebeeeece5470",
+    "functional_edits_sha256": "c96edbefc3df7cbe085fa4e12115402ed900ee10507c491b9e46d927b009324c"
+  }
+}

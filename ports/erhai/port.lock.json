@@ -34,7 +34,18 @@
     "frontend_patch_count": 11,
     "allow_oneplus_graphics_overrides": false,
     "bridge_wrapper_repository": "https://github.com/Droid-VM/NativeMetal.git",
-    "bridge_wrapper": "6dcd4cbb69eb5625988706de42aa8ad3009b8ee7"
+    "bridge_wrapper": "6dcd4cbb69eb5625988706de42aa8ad3009b8ee7",
+    "bridge_source_profile": "erhai-source-v1",
+    "bridge_source_runtime": "624bab3918de5b978e1101517abca2b4fa426565",
+    "bridge_source_wrapper": "e4015b31fe173f331efc5a18c64dce9a3d404f66",
+    "bridge_source_patch_count": 45,
+    "bridge_source_tree": "983f418779e8c39fa6a3e6a8f7878af3468f0bbd",
+    "frontend_source": "e4015b31fe173f331efc5a18c64dce9a3d404f66",
+    "frontend_source_tree": "32a4ee2c30e431bd6083850ab45b2d354bec8d27",
+    "frontend_source_sha256": "76139b2e04ea34e46b51231a5e30f012dbdb027971e23f5fb83cb49bf03b4087",
+    "frontend_base_patch_sha256": "7204a145ad36a5f3385819096b4ddaed75d1888f28384c910419a2f9e8ba9f1f",
+    "frontend_base_sha256": "6d7b062a25a56813af943c94b636c448f96bca36aab516908e26518950ca5d37",
+    "frontend_final_sha256": "a6c944818663c853ec56693daa0dabb5a4b2099a14ceffd46adbbf7dc784b43a"
   },
   "reference": {
     "repository": "https://github.com/yzddmr6/onepluspad-2pro-macos.git",
@@ -73,11 +84,12 @@
     }
   },
   "status": {
-    "phase": "gpu-source-adapter",
-    "boot_image_available": false,
+    "phase": "ram-graphics-dpi-bringup-ready",
+    "boot_image_available": true,
     "tested_on_erhai": false,
     "display_fixed": false,
     "usb_mouse_fixed": false,
-    "graphics_rebuild": "blocked by recorded bridge patch mismatch"
+    "graphics_rebuild": "erhai-source-v1 built; strict patches, signature, path audit and upstream host simulation passed",
+    "dpi_scaling": "integer bilinear fallback compiled and ASan/UBSan tested; device validation pending"
   }
 }

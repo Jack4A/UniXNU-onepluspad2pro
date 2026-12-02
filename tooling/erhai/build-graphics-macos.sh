@@ -18,10 +18,9 @@ r = Path(sys.argv[1]); base = r / 'out/erhai'
 pins = json.loads((r / 'ports/erhai/port.lock.json').read_text())['graphics']
 ready = json.loads((base / 'graphics-sources.json').read_text())
 bridge = json.loads((base / 'bridge-build.json').read_text())
-for name in ('frontend', 'bridge_runtime'):
-    if ready[name] != pins[name]:
-        raise SystemExit(f'Unexpected prepared {name}')
-if bridge['source_runtime'] != pins['bridge_runtime']:
+if ready['frontend'] != pins['frontend_source'] or ready['bridge_runtime'] != pins['bridge_source_runtime']:
+    raise SystemExit('Unexpected frontend or bridge runtime')
+if bridge['source_runtime'] != pins['bridge_source_runtime'] or bridge['wrapper'] != pins['bridge_source_wrapper']:
     raise SystemExit('Bridge source runtime differs from the Xiaomi pin')
 p = base / 'k27/out/metal/bridge/libnative_metal_bridge.a'
 with p.open('rb') as f:
@@ -29,11 +28,18 @@ with p.open('rb') as f:
 if digest != bridge['artifact_sha256']:
     raise SystemExit('Bridge artifact hash mismatch')
 PY
-bash "$D/tooling/metal/build-turnip-a830.sh"
+python3 "$D/tooling/erhai/run-upstream-graphics.py"
 python3 - "$D" <<'PY'
 import hashlib, json, subprocess, sys
 from pathlib import Path
 r=Path(sys.argv[1]); b=r/'out/turnip-a830/NativeAdrenoMetal.bundle/Contents/MacOS'
+g=json.loads((r/'ports/erhai/port.lock.json').read_text())['graphics']
+if hashlib.sha256((r/'out/turnip-a830/plugin/frontend.mm').read_bytes()).hexdigest()!=g['frontend_final_sha256']:
+    raise SystemExit('Final frontend source hash differs from the qualified port recipe')
+bundle=b.parent.parent
+subprocess.run(['codesign', '--force', '--sign', '-', str(bundle)], check=True)
+subprocess.run(['codesign', '--verify', '--deep', '--strict', str(bundle)], check=True)
+subprocess.run([sys.executable, str(r/'tooling/metal/check-bundle-paths.py'), str(bundle), '--checkout', str(r)], check=True)
 files={}
 for p in sorted(b.iterdir()):
     if p.is_file():
@@ -42,6 +48,8 @@ for p in sorted(b.iterdir()):
             digest=hashlib.file_digest(f,'sha256').hexdigest()
         files[p.name]=dict(bytes=p.stat().st_size,sha256=digest)
 (r/'out/erhai/graphics-build.json').write_text(json.dumps(dict(
-    source_set='Xiaomi pinned stack', architecture='arm64e', files=files,
+    source_set='Xiaomi frontend fixes with reconstructed macOS base and matching source bridge',
+    frontend=g['frontend_source'], bridge_runtime=g['bridge_source_runtime'],
+    matches_documented_prebuilt_bridge=False, architecture='arm64e', files=files,
     tested_on_erhai=False, display_fixed=False, usb_mouse_fixed=False),indent=2)+'\n')
 PY

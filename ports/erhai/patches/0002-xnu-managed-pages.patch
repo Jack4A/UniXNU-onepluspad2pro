@@ -1,0 +1,52 @@
+SPDX-License-Identifier: MIT
+Origin: Xiaomi 5ba8df8 NativeAdrenoCpu.cpp; physical-page membership follows the erhai XNU managed-page inventory.
+
+Keep Xiaomi cache operations and two-pass span validation. Accept managed low DRAM and reject reserved holes on the multi-bank erhai platform.
+
+--- a/package/PianoA830/adreno830/NativeAdrenoCpu.cpp
++++ b/package/PianoA830/adreno830/NativeAdrenoCpu.cpp
+@@ -1,13 +1,14 @@
+ /* SPDX-License-Identifier: MIT */
+ #include "NativeAdrenoMemory.h"
+ #include "NativeAdrenoKopt.h"
++#include "ErhaiManagedPages.h"
+ #include <kern/cpu_data.h>
+ #include <vm/vm_map.h>
+ #include <mach/vm_param.h>
+ #include <kern/clock.h>
+ #include <vm/memory_types.h>
+ extern "C" vm_offset_t phystokv(uint64_t pa);
+-extern "C" uint64_t gPhysBase,gPhysSize;   /* the physical range phystokv covers (the kernel's own DRAM); anything else panics in phystokv */
++extern "C" boolean_t pmap_valid_address(uint64_t physical);
+ extern "C" void pmap_set_cache_attributes(ppnum_t pn,unsigned int cacheattr);
+ extern "C" unsigned int pmap_cache_attributes(ppnum_t pn);
+ /* Time and bytes of every CPU cache maintenance pass (the board page shows them per submission), and the pages user BOs made
+@@ -95,7 +96,7 @@
+              * uncached (kIOMapInhibitCache), no cache line of it exists to maintain, and phystokv would panic on it (int-080: illegal PA
+              * 0xb8000000). */
+             const uint64_t page=physical+offset;
+-            if(page<gPhysBase || page-gPhysBase>=gPhysSize)continue;
++            if(!pmap_valid_address(page))continue;
+             const vm_offset_t alias=phystokv(page);
+             if(!alias) {__asm__ volatile("dsb sy":::"memory");enable_preemption();return kIOReturnUnsupported;}
+             for(uintptr_t address=alias,end=alias+4096;address<end;address+=line) {
+@@ -122,8 +123,7 @@
+     uint64_t pages=0;
+     for(size_t i=0;i<count;++i) {
+         const NativeAdrenoPhysicalSpan &span=spans[i];
+-        if(!span.bytes || ((span.physical|span.bytes)&4095) || span.physical>UINT64_MAX-span.bytes ||
+-            span.physical<gPhysBase || span.physical+span.bytes-gPhysBase>gPhysSize)return kIOReturnBadArgument;
++        if(!ErhaiGpuPagesManaged(span.physical,span.bytes,pmap_valid_address))return kIOReturnBadArgument;
+         pages+=span.bytes/4096;
+     }
+     for(size_t i=0;i<count;++i)
+@@ -139,8 +139,7 @@
+     const uint64_t began=mach_absolute_time();
+     for(size_t i=0;i<count;++i) {
+         const NativeAdrenoPhysicalSpan &span=spans[i];
+-        if(!span.bytes || ((span.physical|span.bytes)&4095) || span.physical>UINT64_MAX-span.bytes ||
+-            span.physical<gPhysBase || span.physical+span.bytes-gPhysBase>gPhysSize)return kIOReturnBadArgument;
++        if(!ErhaiGpuPagesManaged(span.physical,span.bytes,pmap_valid_address))return kIOReturnBadArgument;
+         for(uint64_t offset=0;offset<span.bytes;offset+=4096) {
+             const ppnum_t pn=(ppnum_t)((span.physical+offset)>>12);
+             /* From the default attribute the pmap also cleans and invalidates the page (pmap_sync_wimg), so lines a cacheable view

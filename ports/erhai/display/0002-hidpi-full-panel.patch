@@ -1,0 +1,90 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Origin: erhai port additions over Xiaomi 5ba8df8 NativeGopDisplay.
+
+Scale complete desktop surfaces into the fixed panel with integer bilinear filtering;
+preserve native flips, invalidate the entire sampled backing, and avoid scaled damage coordinates.
+
+--- a/package/NativeGopDisplay/NativeGopDisplay.cpp
++++ b/package/NativeGopDisplay/NativeGopDisplay.cpp
+@@ -51,7 +51,8 @@
+ #include "../PianoDpu/PianoDpuFlipClient.h"   // the zero-copy flip's request (native-gop-display-flip=1)
+ #include "../PianoDpu/DpuModes.h"
+ #include "../PianoDp/DpFake.h"                 // D6: the second, RAM-backed test display (piano-dp-fake)
+-#include "GopCompose.h"                        // the composition and the swap pipeline (portable, tests/gop_host.cpp)
++#include "GopCompose.h"
++#include "ErhaiScale.h"                        // the composition and the swap pipeline (portable, tests/gop_host.cpp)
+ #include "GopFence.h"
+ #include "GopPanelPower.h"
+ #include "../PianoBacklight/PianoBacklightClient.h"
+@@ -1838,6 +1839,13 @@
+                 GOPLOG("damage: swap %u's frame is a %llux%llu surface of another shape than the last one: composed whole\n", swapID,
+                        ioSurfaceWidth(frame), ioSurfaceHeight(frame));
+         }
++        if (ioSurfaceWidth(frame) != fVideo.v_width || ioSurfaceHeight(frame) != fVideo.v_height) {
++            // A scaled desktop's damage coordinates do not describe our fixed panel.
++            layers.dirty.known = false;
++            if (shape != fLastShape)
++                GOPLOG("HiDPI: scale the complete %llux%llu desktop into the %lux%lu panel\n",
++                       ioSurfaceWidth(frame), ioSurfaceHeight(frame), fVideo.v_width, fVideo.v_height);
++        }
+         fLastShape = shape;
+         // A swap that never reached this driver since the last frame (dropped, aborted, cancelled) took its change along: whole.
+         if (fSequence.takeGap() && layers.dirty.known && fFrames) {
+@@ -2766,7 +2774,8 @@
+                                    const Job &job, BandResult *result, IOLock *, uint32_t *)
+ {
+     const uint64_t lineBytes = uint64_t(fVideo.v_width) * 4;
+-    const uint64_t scratchBytes = uint64_t(fVideo.v_width) * 8;
++    const bool scaled = haveBase && erhaiscale::needed(base, fVideo.v_width, fVideo.v_height);
++    const uint64_t scratchBytes = scaled ? uint64_t(base.width) * 16 : uint64_t(fVideo.v_width) * 8;
+     uint32_t *line = static_cast<uint32_t *>(IOMalloc(lineBytes));
+     uint8_t *scratch = static_cast<uint8_t *>(IOMalloc(scratchBytes));
+     uint32_t *overlayScratch = static_cast<uint32_t *>(IOMalloc(uint64_t(fVideo.v_width) * 4));
+@@ -2784,13 +2793,19 @@
+             result->aborted = true;
+             break;
+         }
+-        const uint32_t count = gopcompose::readBaseSpan(line, scratch, y, r.x, static_cast<int32_t>(r.right()),
+-                                                        haveBase ? &base : nullptr);
++        uint32_t count = 0;
++        if (scaled)
++            erhaiscale::row(line, scratch, y, r.x, static_cast<uint32_t>(r.right()),
++                            fVideo.v_width, fVideo.v_height, base, *fTables);
++        else
++            count = gopcompose::readBaseSpan(line, scratch, y, r.x, static_cast<int32_t>(r.right()),
++                                             haveBase ? &base : nullptr);
+         uint64_t now = mach_absolute_time(), ns = 0;
+         absolutetime_to_nanoseconds(now - mark, &ns);
+         result->readNs += ns;
+         mark = now;
+-        gopcompose::convertBaseSpan(line, scratch, r.x, static_cast<int32_t>(r.right()), count, haveBase ? &base : nullptr, *fTables);
++        if (!scaled)
++            gopcompose::convertBaseSpan(line, scratch, r.x, static_cast<int32_t>(r.right()), count, haveBase ? &base : nullptr, *fTables);
+         if (haveCursor)
+             gopcompose::blendOverlayRow(line, overlayScratch, y, r.x, static_cast<int32_t>(r.right()), &cursor, o, onPanel);
+         // Sampling is done once the bands have joined, from the complete scanout row below.
+@@ -2853,10 +2868,13 @@
+     const bool haveBase = base && openSource(base, &baseRows, &baseMap, true);
+     const bool haveCursor = cursor && o.visible && !onPanel.empty() && openSource(cursor, &cursorRows, &cursorMap, false);
+     lap(prepareNs);
+-    if (baseMap.cached || cursorMap.cached) {   // native-gop-display-copy bit 1: the rows about to be read, from memory
++    const bool scaled = haveBase && erhaiscale::needed(baseRows, fVideo.v_width, fVideo.v_height);
++    if (baseMap.cached || cursorMap.cached) {
++        if (scaled && baseMap.cached)
++            invalidateRows(baseRows, 0, baseRows.width, 0, baseRows.height);   // native-gop-display-copy bit 1: the rows about to be read, from memory
+         for (unsigned i = 0; i < plan.count; i++) {
+             const Rect &r = plan.rect[i];
+-            if (haveBase && baseMap.cached)
++            if (haveBase && baseMap.cached && !scaled)
+                 invalidateRows(baseRows, r.x, r.right(), r.y, r.bottom());
+             const Rect c = gopcompose::intersect(r, onPanel);
+             if (haveCursor && cursorMap.cached && !c.empty())
+@@ -2979,7 +2997,7 @@
+             sampleRow(row, nullptr, 4, y, width, height, stats, thumb);
+         }
+     }
+-    if (plan.damage && !refresh && !aborted && haveBase)   // a frame from its region: what it left out must still be on the panel
++    if (plan.damage && !refresh && !aborted && haveBase && !scaled)   // a frame from its region: what it left out must still be on the panel
+         auditDamage(plan, baseRows, baseMap.cached, onPanel);
+     if (aborted)   // no statistics, no thumbnail (it is taken again)
+         return true;
