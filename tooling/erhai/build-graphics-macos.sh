@@ -11,6 +11,7 @@ export PIANO_K27_TREE="$D/out/erhai/k27"
 export TURNIP_TREE="$PIANO_K27_TREE/sources/UniXNU-turnip"
 export PYTHON315=${PYTHON315:-$(command -v python3)}
 export PIANO_A830_RELINK=1
+python3 "$D/tooling/erhai/verify-port.py"
 python3 - "$D" <<'PY'
 import hashlib, json, sys
 from pathlib import Path
@@ -20,6 +21,8 @@ ready = json.loads((base / 'graphics-sources.json').read_text())
 bridge = json.loads((base / 'bridge-build.json').read_text())
 if ready['frontend'] != pins['frontend_source'] or ready['bridge_runtime'] != pins['bridge_source_runtime']:
     raise SystemExit('Unexpected frontend or bridge runtime')
+if ready.get('mesa_extra_patches') != pins.get('mesa_extra_patches') or ready['mesa_total_patch_count'] != pins['mesa_patch_count']:
+    raise SystemExit('Prepared Mesa fixes differ from the port lock')
 if bridge['source_runtime'] != pins['bridge_source_runtime'] or bridge['wrapper'] != pins['bridge_source_wrapper']:
     raise SystemExit('Bridge source runtime differs from the Xiaomi pin')
 p = base / 'k27/out/metal/bridge/libnative_metal_bridge.a'
@@ -50,6 +53,7 @@ for p in sorted(b.iterdir()):
 (r/'out/erhai/graphics-build.json').write_text(json.dumps(dict(
     source_set='Xiaomi frontend fixes with reconstructed macOS base and matching source bridge',
     frontend=g['frontend_source'], bridge_runtime=g['bridge_source_runtime'],
+    mesa_extra_patches=g['mesa_extra_patches'],
     matches_documented_prebuilt_bridge=False, architecture='arm64e', files=files,
     tested_on_erhai=False, display_fixed=False, usb_mouse_fixed=False),indent=2)+'\n')
 PY

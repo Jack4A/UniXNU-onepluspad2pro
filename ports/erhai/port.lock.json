@@ -30,9 +30,8 @@
     "frontend": "fb063de55cbb5429bde12a8bb55538726f8b1a0f",
     "bridge_runtime": "720ef1ce9ae2a2068999a8675717418b9416283e",
     "transport": "xiaomi-ntnl",
-    "mesa_patch_count": 38,
+    "mesa_patch_count": 39,
     "frontend_patch_count": 11,
-    "allow_oneplus_graphics_overrides": false,
     "bridge_wrapper_repository": "https://github.com/Droid-VM/NativeMetal.git",
     "bridge_wrapper": "6dcd4cbb69eb5625988706de42aa8ad3009b8ee7",
     "bridge_source_profile": "erhai-source-v1",
@@ -45,7 +44,21 @@
     "frontend_source_sha256": "76139b2e04ea34e46b51231a5e30f012dbdb027971e23f5fb83cb49bf03b4087",
     "frontend_base_patch_sha256": "7204a145ad36a5f3385819096b4ddaed75d1888f28384c910419a2f9e8ba9f1f",
     "frontend_base_sha256": "6d7b062a25a56813af943c94b636c448f96bca36aab516908e26518950ca5d37",
-    "frontend_final_sha256": "a6c944818663c853ec56693daa0dabb5a4b2099a14ceffd46adbbf7dc784b43a"
+    "frontend_final_sha256": "a6c944818663c853ec56693daa0dabb5a4b2099a14ceffd46adbbf7dc784b43a",
+    "allow_oneplus_transport_overrides": false,
+    "mesa_baseline_patch_count": 38,
+    "mesa_extra_patches": [
+      {
+        "file": "ports/erhai/mesa/0040-turnip-gmem-reads-of-linear-mutable-views.patch",
+        "destination": "0040-turnip-gmem-reads-of-linear-mutable-views.patch",
+        "origin_repository": "https://github.com/yzddmr6/onepluspad-2pro-macos",
+        "origin_commit": "caed319e3a1b4cc30798d9417b4e104957cc2fcd",
+        "original_path": "userland/turnip/patches/0040-turnip-gmem-reads-of-linear-mutable-views.patch",
+        "original_sha256": "24f9e7c342012fe03a738e6e7f62c8c581768c3d5cc993761ee005ea0a7949d8",
+        "sha256": "a30f0190aa7188be35a55a2127aa7238d1294de850e0bb41278f7fea950bba57",
+        "license": "MIT"
+      }
+    ]
   },
   "reference": {
     "repository": "https://github.com/yzddmr6/onepluspad-2pro-macos.git",
@@ -84,7 +97,7 @@
     }
   },
   "status": {
-    "phase": "ram-graphics-dpi-bringup-ready",
+    "phase": "gmem-color-fix-ram-ready",
     "boot_image_available": true,
     "tested_on_erhai": false,
     "display_fixed": false,

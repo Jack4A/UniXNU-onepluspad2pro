@@ -2,7 +2,7 @@
   "schema": 1,
   "source_preparation": "passed on ARM Mac",
   "k27_tree": "544f9468b660aabbc73ee24638adabd14c274671",
-  "mesa_patch_count": 38,
+  "mesa_patch_count": 39,
   "frontend_patch_count": 11,
   "documented_runtime": "720ef1ce9ae2a2068999a8675717418b9416283e",
   "bridge_build": "erhai-source-v1 passed on native ARM64 Linux",
@@ -40,5 +40,6 @@
     "managed-memory regression test passed on ARM with ASan/UBSan",
     "HiDPI full-panel scaling regression test passed on ARM with ASan/UBSan",
     "new GPU and display drivers compiled and KC vtable/segment checks passed"
-  ]
+  ],
+  "mesa_extra_fix": "OnePlus caed319 GMEM channel order for linear mutable BGRA views"
 }

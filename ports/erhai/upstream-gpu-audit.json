@@ -1,0 +1,22 @@
+{
+  "checked_upstream": "https://github.com/yzddmr6/onepluspad-2pro-macos",
+  "head": "caed319e3a1b4cc30798d9417b4e104957cc2fcd",
+  "head_date": "2026-12-02T15:28:04+08:00",
+  "gpu_fix": {
+    "patch": "0040-turnip-gmem-reads-of-linear-mutable-views.patch",
+    "path": "src/freedreno/fdl/fd6_view.cc",
+    "old": "view->is_mutable = layout->is_mutable;",
+    "new": "view->is_mutable = is_mutable;",
+    "symptoms": "red/blue-swapped frames, wake flicker and stale off-colour desktop rectangles",
+    "our_pre_fix_mesa_contains_same_bug": true,
+    "upstream_reported_hardware_result": "0/27 swapped wake frames after fix versus about 24 percent before",
+    "our_physical_validation": false
+  },
+  "frontend_012": "four improvements originate from the same Xiaomi 5ba8df8 fixes already in this fork; do not apply twice",
+  "usb": {
+    "commit": "f4407a1775f64cf3595dc14b064d48a495387ad5",
+    "status": "not supported; keyboard/mouse enumeration not verified; only role switching was verified",
+    "debug_wedge_recovery_is_separate": true
+  },
+  "dpi": "GMEM patch does not repair half-screen scaling; retain separate erhai DPI patch"
+}

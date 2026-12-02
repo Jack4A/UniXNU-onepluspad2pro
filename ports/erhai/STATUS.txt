@@ -6,7 +6,7 @@ remain the Xiaomi baseline. All erhai source adaptations live under ports/erhai.
 Root board.toml selects piano. NEVER package/flash its Xiaomi image on erhai.
 
 Graphics source profile: erhai-source-v1
-- Mesa cecc0e9 + Turnip 527b8b7: all 38 Mesa patches.
+- Mesa cecc0e9 + Turnip 527b8b7: all 38 Xiaomi Mesa patches + one recorded GMEM colour fix.
 - NativeMetal e4015b3 + recorded macOS base + all 11 Xiaomi frontend fixes.
 - metal2vulkan 624bab3 + 45 bridge patches, nightly-2026-09-05 arm64e ABI.
 - Rebased unchanged context only in frontend patches 0006/0007; functional edits
@@ -37,7 +37,10 @@ Temporary integration profile:
 - Explicitly supplied pre-existing XNU/firmware/boot/storage and peripheral
   components provide the board bootstrap. This is NOT a whole Xiaomi OS rebuild.
 - RAM Data, development USB shell, bounded USB/display observation, auto reset.
-- RAM image built: 218890240 bytes; APFS content and trust-cache gate passed.
+- Previous RAM image: 218890240 bytes, passed APFS/trust gate, lacks GMEM colour fix.
+- GMEM-fixed image rebuilt: 218890240 bytes; APFS/trust gate passed.
+- GMEM uses its default path (the earlier forced sysmem override is removed).
+- Signed bundle, full graphics host suite and fd5/fd6 layout tests passed.
 - Not booted on the tablet and not installed; waiting for a physical connection.
 
 Still unqualified on physical erhai:
@@ -46,3 +49,11 @@ Still unqualified on physical erhai:
 - the full OS/platform migration and remaining peripheral adapters.
 The existing tablet still has its earlier rejected display profile. This source
 and host validation do not establish that any reported physical failure is fixed.
+
+Latest GPU audit: OnePlus caed319 (2026-12-02 15:28 +0800) fixes linear mutable
+BGRA view channel order for GMEM destination reads. Our Mesa source has the same
+incorrect assignment. This targeted Mesa patch is imported with source hashes;
+no OnePlus transport/backend replacement. Upstream reports 0/27 swapped wake
+frames after the fix versus about 24% before. That is upstream evidence only,
+not validation on the contributor tablet. USB-C mice/keyboards are explicitly
+unsupported upstream as of f4407a1; debug-channel recovery is a separate feature.

@@ -156,12 +156,23 @@ def main():
         shutil.copyfile(Path(tmp) / 'DroidVMVirtgpuABI.h', abi / 'DroidVMVirtgpuABI.h')
     local_patches = sorted((ROOT / 'tooling/metal/turnip-a830/mesa').glob('*.patch'))
     frontend_patches = sorted((ROOT / 'tooling/metal/turnip-a830/frontend').glob('*.patch'))
-    if len(local_patches) + mesa['base_patch_count'] != G['mesa_patch_count'] or len(frontend_patches) != G['frontend_patch_count']:
+    if len(local_patches) + mesa['base_patch_count'] != G['mesa_baseline_patch_count'] or len(frontend_patches) != G['frontend_patch_count']:
         raise SystemExit('Xiaomi graphics patch counts differ from the port lock')
     patch_root = base / 'graphics-patches'
     if patch_root.exists():
         shutil.rmtree(patch_root)
     shutil.copytree(ROOT / 'tooling/metal/turnip-a830', patch_root)
+    extras = G.get('mesa_extra_patches', [])
+    for record in extras:
+        source = ROOT / record['file']
+        if hashlib.sha256(source.read_bytes()).hexdigest() != record['sha256']:
+            raise SystemExit(f'Extra Mesa patch hash mismatch: {source.name}')
+        target = patch_root / 'mesa' / record['destination']
+        if target.exists():
+            raise SystemExit(f'Extra Mesa patch collides with Xiaomi baseline: {target.name}')
+        shutil.copyfile(source, target)
+    if len(local_patches) + mesa['base_patch_count'] + len(extras) != G['mesa_patch_count']:
+        raise SystemExit('Total Mesa patch count differs from the lock')
     overrides = json.loads((ROOT / 'ports/erhai/frontend/overrides.json').read_text())
     for name, record in overrides.items():
         original = patch_root / 'frontend' / name
@@ -178,7 +189,8 @@ def main():
                   bridge_source_tree=tree, bridge_source_patch_count=len(bridge_patches),
                   documented_frontend=frontend, documented_bridge_runtime=G['bridge_runtime'], documented_wrapper=wrapper,
                   matches_documented_prebuilt_bridge=False, mesa=mesa,
-                  mesa_total_patch_count=G['mesa_patch_count'], frontend_patch_count=len(frontend_patches),
+                  mesa_total_patch_count=G['mesa_patch_count'], mesa_extra_patches=extras,
+                  frontend_patch_count=len(frontend_patches),
                   compiled=False, tested_on_device=False)
     (base / 'graphics-sources.json').write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2), flush=True)

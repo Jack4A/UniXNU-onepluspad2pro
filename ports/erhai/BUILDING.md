@@ -38,9 +38,10 @@ and adds bounded local USB/display observation. It reuses a factory Data seed,
 not the tablet's user Data. The profile uses `data-persist=0`, never writes ESP,
 and resets after 600 seconds. Native-sized frames use flipping; scaled frames
 use the complete fixed-panel fallback. `piano-dpu-clean-skip=0`,
-`piano-gpu-cohtest=0`, `piano-metal-barriers=all`, and `piano-tu-debug=sysmem`
-select a conservative first hardware test. Both Metal arguments must remain
-inside the user-visible first 1023 bytes of kern.bootargs.
+`piano-gpu-cohtest=0`, and `piano-metal-barriers=all` select the first hardware
+test. The GMEM colour-fix image removes the earlier `piano-tu-debug=sysmem`
+override so it can exercise the repaired GMEM path. Metal policy arguments must
+remain inside the user-visible first 1023 bytes of kern.bootargs.
 
 For the two portable board regressions, compile the files in `tests/` on the ARM
 Mac with `-std=c++17 -fsanitize=address,undefined`. The scaling test needs include

@@ -24,3 +24,10 @@ The optional bring-up linker can consume separately supplied XNU, Apple KC
 and board bootstrap objects. Those artifacts are not included in this public
 repository. It retains external metadata/attribution and records module origins;
 linking them is not a claim that the whole OS was rebuilt from Xiaomi sources.
+
+Mesa GMEM linear mutable-view channel ordering fix imported from
+yzddmr6/onepluspad-2pro-macos caed319e3a1b4cc30798d9417b4e104957cc2fcd
+(userland/turnip/patches/0040-turnip-gmem-reads-of-linear-mutable-views.patch).
+Original author yzddmr6, 2026-12-02; original co-author Claude Opus 5.5. MIT.
+The patch body is unchanged; attribution was added. Original and imported hashes
+are in graphics.mesa_extra_patches in port.lock.json.
